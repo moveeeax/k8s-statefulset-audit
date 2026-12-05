@@ -1,0 +1,13 @@
+# Built binary, anchored to the repo root so it never matches cmd/ sources.
+/k8s-statefulset-audit
+/dist/
+/coverage.out
+
+# Editor noise
+.idea/
+.vscode/
+*.swp
+
+# Fixtures are part of the test suite and must always be tracked.
+!testdata/**
+!examples/**

@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ["1.22", "1.23"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
+
+  self-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: true
+
+      - name: Build the CLI
+        run: go build -o k8s-statefulset-audit ./cmd/k8s-statefulset-audit
+
+      - name: Audit the example manifests
+        run: |
+          set +e
+          ./k8s-statefulset-audit --from-files examples/manifests --fail-on high
+          code=$?
+          set -e
+          # The examples are deliberately broken, so a high finding is the
+          # expected result. Anything else means the tool stopped working.
+          if [ "$code" -ne 1 ]; then
+            echo "expected exit 1 on the broken examples, got $code"
+            exit 1
+          fi
+
+      - name: Clean fixtures must pass the gate
+        run: ./k8s-statefulset-audit --from-files testdata/clean --fail-on low
